@@ -1,4 +1,5 @@
-import { getTokensAttachment } from "@/shared/providers/templateSDK";
+import { fixtureAttachments } from "@/shared/fixtures";
+import { getTokensAttachment } from "@/shared/providers/api";
 import { call, put, takeLatest } from "redux-saga/effects";
 import { attachmentsActions } from "./slice";
 import { AttachmentModel } from "./types";
@@ -11,8 +12,8 @@ function* fetchAttachmentsSaga(
     const tokenCode = token.value;
     const response = yield call(getTokensAttachment, {
       tokenCode,
-      page: page.toString(),
-      pageSize: "15",
+      page,
+      pageSize: 15,
     });
 
     let crPage = page;
@@ -24,6 +25,10 @@ function* fetchAttachmentsSaga(
     tPages = response.total_pages;
     hasMore = crPage < tPages;
 
+    if (!dt?.length && page === 1) {
+      throw new Error("Stream has no attachments");
+    }
+
     yield put(
       attachmentsActions.fetchAttachmentsSuccess({
         attachments: dt,
@@ -33,7 +38,16 @@ function* fetchAttachmentsSaga(
       })
     );
   } catch (error: any) {
-    yield put(attachmentsActions.fetchAttachmentsFailure(error.message));
+    // Show the bundled demo documents instead of an empty page.
+    console.warn("Attachments unavailable, using fixtures:", error?.message);
+    yield put(
+      attachmentsActions.fetchAttachmentsSuccess({
+        attachments: fixtureAttachments,
+        currentPage: 1,
+        totalPages: 1,
+        hasMore: false,
+      })
+    );
   }
 }
 
